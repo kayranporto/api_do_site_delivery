@@ -142,6 +142,53 @@ describe('Execution', () => {
     })).toThrow(ValidationError);
   });
 
+  test('rejeita reconstituição sem createdAt persistido', () => {
+    expect(() => Execution.reconstitute({
+      id: 'execution-missing-created-at',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      status: ExecutionStatus.PENDING,
+      attempts: []
+    })).toThrow(ValidationError);
+  });
+
+  test('rejeita datas nulas na criação', () => {
+    expect(() => makeExecution({ createdAt: null })).toThrow(ValidationError);
+  });
+
+  test('rejeita retry persistido agendado antes do backoff mínimo', () => {
+    expect(() => Execution.reconstitute({
+      id: 'execution-early-retry',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      createdAt,
+      retryPolicy: { maxAttempts: 3, initialDelayMs: 1_000, maxDelayMs: 5_000, backoffMultiplier: 2 },
+      status: ExecutionStatus.RETRY_SCHEDULED,
+      attempts: [
+        { number: 1, status: 'failed', startedAt: '2026-02-01T12:00:01.000Z', endedAt: '2026-02-01T12:00:02.000Z', errorCode: 'TEMPORARY_FAILURE' }
+      ],
+      nextAttemptAt: '2026-02-01T12:00:02.999Z',
+      completedAt: null
+    })).toThrow(ValidationError);
+  });
+
+  test('aceita retry persistido no backoff mínimo ou depois dele', () => {
+    const restored = Execution.reconstitute({
+      id: 'execution-valid-retry',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      createdAt,
+      retryPolicy: { maxAttempts: 3, initialDelayMs: 1_000, maxDelayMs: 5_000, backoffMultiplier: 2 },
+      status: ExecutionStatus.RETRY_SCHEDULED,
+      attempts: [
+        { number: 1, status: 'failed', startedAt: '2026-02-01T12:00:01.000Z', endedAt: '2026-02-01T12:00:02.000Z', errorCode: 'TEMPORARY_FAILURE' }
+      ],
+      nextAttemptAt: '2026-02-01T12:00:03.000Z',
+      completedAt: null
+    });
+    expect(restored.status).toBe(ExecutionStatus.RETRY_SCHEDULED);
+  });
+
   test('não permite concluir sem uma tentativa em andamento', () => {
     const execution = makeExecution();
     expect(() => execution.succeed()).toThrow(InvalidStateTransitionError);

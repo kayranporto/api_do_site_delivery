@@ -2,11 +2,7 @@ import { IntegrationRepository } from '../../domain/ports/IntegrationRepository.
 import { Integration } from '../../domain/entities/Integration.js';
 
 function reconstitute(record) {
-  return new Integration({
-    ...record,
-    createdAt: new Date(record.createdAt),
-    updatedAt: new Date(record.updatedAt)
-  });
+  return Integration.reconstitute(record);
 }
 
 /** Adaptador volátil para testes e desenvolvimento local. Não usar como persistência de produção. */

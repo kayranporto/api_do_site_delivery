@@ -10,7 +10,7 @@ export class SecretReference {
     }
 
     const normalized = value.trim();
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9._:/-]{2,127}$/.test(normalized)) {
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]{1,31}[:/][a-zA-Z0-9][a-zA-Z0-9._:/-]{1,94}$/.test(normalized)) {
       throw new ValidationError('SecretReference inválida. Nunca informe o token ou a chave secreta diretamente.');
     }
 

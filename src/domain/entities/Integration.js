@@ -50,8 +50,8 @@ export class Integration {
       ? null
       : asValueObject(secretReference, SecretReference, 'secretReference');
 
-    if (!INTEGRATION_STATUSES.has(status)) {
-      throw new ValidationError('status deve ser "active" ou "inactive".');
+    if (status !== 'inactive') {
+      throw new ValidationError('Uma nova integração deve começar inativa. Use Integration.reconstitute para restaurar o estado persistido.');
     }
     if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
       throw new ValidationError('timeoutMs deve ser um inteiro entre 100 e 120000.');
@@ -67,7 +67,27 @@ export class Integration {
     }
   }
 
+  /** Restaura o estado persistido sem permitir que a criação comum ignore a ativação explícita. */
+  static reconstitute(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new ValidationError('Dados de integração persistida inválidos.');
+    }
+    const { status, ...attributes } = data;
+    if (attributes.createdAt == null || attributes.updatedAt == null) {
+      throw new ValidationError('createdAt e updatedAt são obrigatórios na reconstituição.');
+    }
+    if (!INTEGRATION_STATUSES.has(status)) {
+      throw new ValidationError('status persistido deve ser "active" ou "inactive".');
+    }
+    const integration = new Integration(attributes);
+    integration.#status = status;
+    return integration;
+  }
+
   #date(value, fieldName) {
+    if (value == null || value === '') {
+      throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+    }
     const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
     if (Number.isNaN(date.getTime())) {
       throw new ValidationError(`${fieldName} deve ser uma data válida.`);

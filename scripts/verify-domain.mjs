@@ -1,10 +1,53 @@
 import assert from 'node:assert/strict';
+import { readdir, readFile } from 'node:fs/promises';
+import { dirname, extname, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   Execution,
   ExecutionStatus,
   Integration,
   RetryPolicy
 } from '../src/domain/index.js';
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const domainRoot = resolve(projectRoot, 'src/domain');
+
+async function javascriptFiles(directory) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  const nested = await Promise.all(entries.map(async (entry) => {
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) return javascriptFiles(path);
+    return entry.isFile() && extname(entry.name) === '.js' ? [path] : [];
+  }));
+  return nested.flat();
+}
+
+async function verifyDomainBoundaries() {
+  const files = await javascriptFiles(domainRoot);
+  const violations = [];
+
+  for (const file of files) {
+    const source = await readFile(file, 'utf8');
+    const importPattern = /(?:\bimport\s+(?:[^'"]*?\s+from\s+)?|\bexport\s+[^'"]*?\s+from\s+)['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g;
+    for (const match of source.matchAll(importPattern)) {
+      const specifier = match[1] ?? match[2];
+      if (!specifier.startsWith('.')) {
+        violations.push(`${relative(projectRoot, file)} imports external module "${specifier}"`);
+        continue;
+      }
+      const target = resolve(dirname(file), specifier);
+      const fromDomain = relative(domainRoot, target);
+      if (fromDomain === '..' || fromDomain.startsWith(`..${sep}`) || fromDomain.startsWith(sep)) {
+        violations.push(`${relative(projectRoot, file)} imports outside src/domain: "${specifier}"`);
+      }
+    }
+  }
+
+  assert.deepEqual(violations, [], `Domain boundary violations:\n${violations.join('\n')}`);
+  console.log(`Domain architecture boundaries: OK (${files.length} files checked)`);
+}
+
+await verifyDomainBoundaries();
 
 const integration = new Integration({
   id: 'integration-smoke',

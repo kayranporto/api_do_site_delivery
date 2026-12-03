@@ -20,6 +20,9 @@ export const ExecutionStatus = Object.freeze({
 const FINAL_STATUSES = new Set([ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED, ExecutionStatus.CANCELLED, ExecutionStatus.INTERRUPTED]);
 
 function asDate(value, fieldName) {
+  if (value == null || value === '') {
+    throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+  }
   const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(date.getTime())) throw new ValidationError(`${fieldName} deve ser uma data válida.`);
   return date;
@@ -142,6 +145,9 @@ export class Execution {
     nextAttemptAt = null,
     completedAt = null
   }) {
+    if (createdAt == null) {
+      throw new ValidationError('createdAt é obrigatório na reconstituição.');
+    }
     const execution = new Execution({
       id,
       integrationId,
@@ -198,9 +204,14 @@ export class Execution {
           return restoredAttempts.length === 0 && next === null && completed === null;
         case ExecutionStatus.RUNNING:
           return Boolean(last && last.status === 'running' && previousAttemptsFailed && next === null && completed === null);
-        case ExecutionStatus.RETRY_SCHEDULED:
+        case ExecutionStatus.RETRY_SCHEDULED: {
+          const retryNotBefore = last?.endedAt
+            ? new Date(last.endedAt.getTime() + execution.#retryPolicy.delayForAttempt(last.number))
+            : null;
           return Boolean(last && last.status === 'failed' && previousAttemptsFailed && next && completed === null
-            && next >= last.endedAt && execution.#retryPolicy.canRetryAfter(restoredAttempts.length));
+            && retryNotBefore && next >= retryNotBefore
+            && execution.#retryPolicy.canRetryAfter(restoredAttempts.length));
+        }
         case ExecutionStatus.SUCCEEDED:
           return Boolean(last && last.status === 'succeeded' && previousAttemptsFailed && completed
             && completed.getTime() === last.endedAt.getTime() && next === null);

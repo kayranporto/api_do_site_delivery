@@ -9,7 +9,18 @@ export class RetryPolicy {
   #maxDelayMs;
   #backoffMultiplier;
 
-  constructor({ maxAttempts = 3, initialDelayMs = 1_000, maxDelayMs = 30_000, backoffMultiplier = 2 } = {}) {
+  constructor(options = {}) {
+    if (options === null || typeof options !== 'object' || Array.isArray(options)) {
+      throw new ValidationError('RetryPolicy deve receber um objeto de configuração.');
+    }
+
+    const {
+      maxAttempts = 3,
+      initialDelayMs = 1_000,
+      maxDelayMs = 30_000,
+      backoffMultiplier = 2
+    } = options;
+
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > MAX_ATTEMPTS_LIMIT) {
       throw new ValidationError(`maxAttempts deve ser um inteiro entre 1 e ${MAX_ATTEMPTS_LIMIT}.`);
     }
@@ -30,21 +41,10 @@ export class RetryPolicy {
     Object.freeze(this);
   }
 
-  get maxAttempts() {
-    return this.#maxAttempts;
-  }
-
-  get initialDelayMs() {
-    return this.#initialDelayMs;
-  }
-
-  get maxDelayMs() {
-    return this.#maxDelayMs;
-  }
-
-  get backoffMultiplier() {
-    return this.#backoffMultiplier;
-  }
+  get maxAttempts() { return this.#maxAttempts; }
+  get initialDelayMs() { return this.#initialDelayMs; }
+  get maxDelayMs() { return this.#maxDelayMs; }
+  get backoffMultiplier() { return this.#backoffMultiplier; }
 
   canRetryAfter(attemptNumber) {
     return Number.isInteger(attemptNumber) && attemptNumber >= 1 && attemptNumber < this.#maxAttempts;
@@ -54,7 +54,6 @@ export class RetryPolicy {
     if (!Number.isInteger(attemptNumber) || attemptNumber < 1) {
       throw new ValidationError('attemptNumber deve ser um inteiro maior ou igual a 1.');
     }
-
     const delay = this.#initialDelayMs * (this.#backoffMultiplier ** (attemptNumber - 1));
     return Math.min(Math.round(delay), this.#maxDelayMs);
   }
