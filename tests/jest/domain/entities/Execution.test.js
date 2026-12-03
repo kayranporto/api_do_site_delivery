@@ -142,6 +142,16 @@ describe('Execution', () => {
     })).toThrow(ValidationError);
   });
 
+  test('rejeita reconstituição sem createdAt persistido', () => {
+    expect(() => Execution.reconstitute({
+      id: 'execution-missing-created-at',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      status: ExecutionStatus.PENDING,
+      attempts: []
+    })).toThrow(ValidationError);
+  });
+
   test('rejeita datas nulas na criação', () => {
     expect(() => makeExecution({ createdAt: null })).toThrow(ValidationError);
   });
