@@ -18,7 +18,8 @@
     "worker": "node src/worker.js",
     "worker:once": "node src/worker.js --once",
     "test:integration": "node --test tests/integration/stage17-homologation.test.js",
-    "verify:backup": "node scripts/verify-postgres-backup.js"
+    "verify:backup": "node scripts/verify-postgres-backup.js",
+    "test:coverage": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand --coverage"
   },
   "dependencies": {
     "cors": "^2.8.5",
