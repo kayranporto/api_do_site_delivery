@@ -145,6 +145,9 @@ export class Execution {
     nextAttemptAt = null,
     completedAt = null
   }) {
+    if (createdAt == null) {
+      throw new ValidationError('createdAt é obrigatório na reconstituição.');
+    }
     const execution = new Execution({
       id,
       integrationId,
