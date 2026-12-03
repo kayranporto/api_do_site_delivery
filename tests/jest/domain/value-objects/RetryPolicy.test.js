@@ -27,4 +27,8 @@ describe('RetryPolicy', () => {
     expect(() => new RetryPolicy({ maxAttempts: 0 })).toThrow(ValidationError);
     expect(() => new RetryPolicy({ maxAttempts: 11 })).toThrow(ValidationError);
   });
+
+  test.each(['invalid', 42, true, [], null])('rejeita entrada que não seja objeto: %p', (input) => {
+    expect(() => new RetryPolicy(input)).toThrow(ValidationError);
+  });
 });
