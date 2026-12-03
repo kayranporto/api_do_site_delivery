@@ -8,8 +8,8 @@ function safeFailure(error) {
   return { errorCode: 'UNEXPECTED_PROVIDER_ERROR', retryable: false };
 }
 
-function createLeaseHeartbeat({ execution, executionRepository, leaseMs }) {
-  if (typeof executionRepository.renewLease !== 'function' || !Number.isInteger(leaseMs)) {
+function createLeaseHeartbeat({ execution, executionRuntimeRepository, leaseMs }) {
+  if (typeof executionRuntimeRepository.renewLease !== 'function' || !Number.isInteger(leaseMs)) {
     return { signal: undefined, isLost: () => false, stop: () => {} };
   }
 
@@ -21,7 +21,7 @@ function createLeaseHeartbeat({ execution, executionRepository, leaseMs }) {
     if (renewing || lost) return;
     renewing = true;
     try {
-      const renewed = await executionRepository.renewLease(execution, leaseMs);
+      const renewed = await executionRuntimeRepository.renewLease(execution, leaseMs);
       if (!renewed) {
         lost = true;
         controller.abort(new Error('EXECUTION_LEASE_LOST'));
@@ -50,11 +50,12 @@ export async function executeProviderAttempt({
   integration,
   adapter,
   executionRepository,
+  executionRuntimeRepository = executionRepository,
   clock,
   leaseMs = 180_000
 }) {
   execution.startAttempt(clock.now());
-  const heartbeat = createLeaseHeartbeat({ execution, executionRepository, leaseMs });
+  const heartbeat = createLeaseHeartbeat({ execution, executionRuntimeRepository, leaseMs });
 
   try {
     await executionRepository.save(execution, { releaseLease: false });

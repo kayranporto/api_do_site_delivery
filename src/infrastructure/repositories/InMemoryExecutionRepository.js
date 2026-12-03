@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ExecutionRepository } from '../../domain/ports/ExecutionRepository.js';
+import { ExecutionRuntimeRepository } from '../../application/ports/ExecutionRuntimeRepository.js';
 import { Execution, ExecutionStatus } from '../../domain/entities/Execution.js';
 
 function idempotencyIndex(integrationId, key) {
@@ -12,7 +12,7 @@ function failure(code, message) {
 }
 
 /** Adaptador volátil para testes e desenvolvimento local. Não usar como persistência de produção. */
-export class InMemoryExecutionRepository extends ExecutionRepository {
+export class InMemoryExecutionRepository extends ExecutionRuntimeRepository {
   #records = new Map();
   #idempotency = new Map();
   #leases = new Map();

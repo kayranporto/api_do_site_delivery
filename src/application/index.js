@@ -9,6 +9,7 @@ export { CancelExecution } from './use-cases/CancelExecution.js';
 export { ProviderRegistry } from './ports/ProviderRegistry.js';
 export { Clock } from './ports/Clock.js';
 export { IdGenerator } from './ports/IdGenerator.js';
+export { ExecutionRuntimeRepository } from './ports/ExecutionRuntimeRepository.js';
 export { ApplicationError } from './errors/ApplicationError.js';
 export { NotFoundError } from './errors/NotFoundError.js';
 export { IdempotencyConflictError } from './errors/IdempotencyConflictError.js';

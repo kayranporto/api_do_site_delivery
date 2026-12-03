@@ -19,16 +19,17 @@ import {
 } from '../../src/infrastructure/index.js';
 
 function makeIntegration(overrides = {}) {
-  return new Integration({
+  const integration = new Integration({
     id: 'integration-infra',
     name: 'Integration infra',
     providerKey: 'test-provider',
     configurationReference: 'config:test:default',
     secretReference: 'env:PROVIDER_TOKEN',
-    status: 'active',
     createdAt: new Date('2026-05-01T10:00:00.000Z'),
     ...overrides
   });
+  integration.activate(new Date('2026-05-01T10:00:30.000Z'));
+  return integration;
 }
 
 function makeExecution(overrides = {}) {

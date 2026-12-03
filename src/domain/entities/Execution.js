@@ -20,8 +20,12 @@ export const ExecutionStatus = Object.freeze({
 const FINAL_STATUSES = new Set([ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED, ExecutionStatus.CANCELLED, ExecutionStatus.INTERRUPTED]);
 
 function asDate(value, fieldName) {
+  if (value == null || (typeof value === 'string' && value.trim() === '')
+    || !(value instanceof Date || typeof value === 'string' || typeof value === 'number')) {
+    throw new ValidationError(fieldName + ' deve ser uma data válida.');
+  }
   const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
-  if (Number.isNaN(date.getTime())) throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+  if (Number.isNaN(date.getTime())) throw new ValidationError(fieldName + ' deve ser uma data válida.');
   return date;
 }
 
@@ -36,7 +40,12 @@ function assertJsonValue(value, seen = new WeakSet()) {
   seen.add(value);
 
   if (Array.isArray(value)) {
-    for (const item of value) assertJsonValue(item, seen);
+    for (let index = 0; index < value.length; index += 1) {
+      if (!Object.prototype.hasOwnProperty.call(value, index)) {
+        throw new Error('Arrays esparsos não são permitidos.');
+      }
+      assertJsonValue(value[index], seen);
+    }
   } else {
     const prototype = Object.getPrototypeOf(value);
     const isPlainObject = prototype === null || (
@@ -56,14 +65,14 @@ function assertJsonValue(value, seen = new WeakSet()) {
 function cloneJson(value, fieldName) {
   if (value === null) return null;
   if (typeof value !== 'object') {
-    throw new ValidationError(`${fieldName} deve ser um objeto JSON, um array ou null.`);
+    throw new ValidationError(fieldName + ' deve ser um objeto JSON, um array ou null.');
   }
 
   try {
     assertJsonValue(value);
     return JSON.parse(JSON.stringify(value));
   } catch (error) {
-    throw new ValidationError(`${fieldName} deve conter apenas dados JSON válidos.`, { cause: error });
+    throw new ValidationError(fieldName + ' deve conter apenas dados JSON válidos.', { cause: error });
   }
 }
 
@@ -142,6 +151,10 @@ export class Execution {
     nextAttemptAt = null,
     completedAt = null
   }) {
+    if (createdAt == null) {
+      throw new ValidationError('createdAt é obrigatório para reconstituir uma execução.');
+    }
+
     const execution = new Execution({
       id,
       integrationId,
@@ -162,8 +175,8 @@ export class Execution {
       if (!attempt || attempt.number !== index + 1 || !['running', 'succeeded', 'failed'].includes(attempt.status)) {
         throw new ValidationError('Histórico de tentativas inconsistente.');
       }
-      const startedAt = asDate(attempt.startedAt, `attempts[${index}].startedAt`);
-      const endedAt = attempt.endedAt == null ? null : asDate(attempt.endedAt, `attempts[${index}].endedAt`);
+      const startedAt = asDate(attempt.startedAt, 'attempts[' + index + '].startedAt');
+      const endedAt = attempt.endedAt == null ? null : asDate(attempt.endedAt, 'attempts[' + index + '].endedAt');
       if (startedAt < execution.#createdAt || (endedAt && endedAt < startedAt)) {
         throw new ValidationError('Datas do histórico de tentativas são inconsistentes.');
       }
@@ -198,9 +211,13 @@ export class Execution {
           return restoredAttempts.length === 0 && next === null && completed === null;
         case ExecutionStatus.RUNNING:
           return Boolean(last && last.status === 'running' && previousAttemptsFailed && next === null && completed === null);
-        case ExecutionStatus.RETRY_SCHEDULED:
-          return Boolean(last && last.status === 'failed' && previousAttemptsFailed && next && completed === null
-            && next >= last.endedAt && execution.#retryPolicy.canRetryAfter(restoredAttempts.length));
+        case ExecutionStatus.RETRY_SCHEDULED: {
+          if (!last || last.status !== 'failed' || !previousAttemptsFailed || !next || completed !== null
+            || !execution.#retryPolicy.canRetryAfter(restoredAttempts.length)) return false;
+          const minimumNextAttemptAt = last.endedAt.getTime()
+            + execution.#retryPolicy.delayForAttempt(last.number);
+          return next.getTime() >= minimumNextAttemptAt;
+        }
         case ExecutionStatus.SUCCEEDED:
           return Boolean(last && last.status === 'succeeded' && previousAttemptsFailed && completed
             && completed.getTime() === last.endedAt.getTime() && next === null);

@@ -30,9 +30,19 @@ function replayOrConflict(existing, candidate, integrationId) {
 }
 
 export class ExecuteOperation {
-  constructor({ integrationRepository, executionRepository, providerRegistry, idGenerator, clock, eventRepository, leaseMs = 180_000 }) {
+  constructor({
+    integrationRepository,
+    executionRepository,
+    executionRuntimeRepository = executionRepository,
+    providerRegistry,
+    idGenerator,
+    clock,
+    eventRepository,
+    leaseMs = 180_000
+  }) {
     this.integrationRepository = integrationRepository;
     this.executionRepository = executionRepository;
+    this.executionRuntimeRepository = executionRuntimeRepository;
     this.providerRegistry = providerRegistry;
     this.idGenerator = idGenerator;
     this.clock = clock;
@@ -82,8 +92,8 @@ export class ExecuteOperation {
     }
 
     let activeExecution = reservation.execution;
-    if (typeof this.executionRepository.acquireLease === 'function') {
-      const acquired = await this.executionRepository.acquireLease(activeExecution, this.leaseMs ?? 180_000);
+    if (typeof this.executionRuntimeRepository.acquireLease === 'function') {
+      const acquired = await this.executionRuntimeRepository.acquireLease(activeExecution, this.leaseMs ?? 180_000);
       if (!acquired) {
         const current = await this.executionRepository.findById(activeExecution.id);
         if (current) return replayOrConflict(current, execution, integration.id);
@@ -96,6 +106,7 @@ export class ExecuteOperation {
       integration,
       adapter,
       executionRepository: this.executionRepository,
+      executionRuntimeRepository: this.executionRuntimeRepository,
       eventRepository: this.eventRepository,
       clock: this.clock,
       leaseMs: this.leaseMs ?? 180_000

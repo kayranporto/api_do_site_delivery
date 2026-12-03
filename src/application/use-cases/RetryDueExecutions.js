@@ -6,9 +6,18 @@ import { recordOperationalEvent } from '../services/recordOperationalEvent.js';
 const DEFAULT_LEASE_MS = 180_000;
 
 export class RetryDueExecutions {
-  constructor({ integrationRepository, executionRepository, providerRegistry, clock, eventRepository, leaseMs = DEFAULT_LEASE_MS }) {
+  constructor({
+    integrationRepository,
+    executionRepository,
+    executionRuntimeRepository = executionRepository,
+    providerRegistry,
+    clock,
+    eventRepository,
+    leaseMs = DEFAULT_LEASE_MS
+  }) {
     this.integrationRepository = integrationRepository;
     this.executionRepository = executionRepository;
+    this.executionRuntimeRepository = executionRuntimeRepository;
     this.providerRegistry = providerRegistry;
     this.clock = clock;
     this.eventRepository = eventRepository;
@@ -20,9 +29,9 @@ export class RetryDueExecutions {
       throw new RangeError('limit deve ser um inteiro entre 1 e 100.');
     }
     const queriedAt = this.clock.now();
-    const due = typeof this.executionRepository.claimDueForRetry === 'function'
-      ? await this.executionRepository.claimDueForRetry(queriedAt, limit, this.leaseMs)
-      : await this.executionRepository.findDueForRetry(queriedAt, limit);
+    const due = typeof this.executionRuntimeRepository.claimDueForRetry === 'function'
+      ? await this.executionRuntimeRepository.claimDueForRetry(queriedAt, limit, this.leaseMs)
+      : await this.executionRuntimeRepository.findDueForRetry(queriedAt, limit);
     const results = [];
 
     for (const execution of due) {
@@ -70,10 +79,14 @@ export class RetryDueExecutions {
           throw new InvalidProviderAdapterError(integration.providerKey.value);
         }
         const outcome = await executeProviderAttempt({
-          execution, integration, adapter,
+          execution,
+          integration,
+          adapter,
           executionRepository: this.executionRepository,
+          executionRuntimeRepository: this.executionRuntimeRepository,
           eventRepository: this.eventRepository,
-          clock: this.clock, leaseMs: this.leaseMs
+          clock: this.clock,
+          leaseMs: this.leaseMs
         });
         results.push({ ...outcome, outcome: 'attempted' });
       } catch (error) {

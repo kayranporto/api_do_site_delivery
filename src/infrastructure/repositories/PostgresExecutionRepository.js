@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ExecutionRepository } from '../../domain/ports/ExecutionRepository.js';
+import { ExecutionRuntimeRepository } from '../../application/ports/ExecutionRuntimeRepository.js';
 import { Execution, ExecutionStatus } from '../../domain/entities/Execution.js';
 
 function jsonValue(value) { return typeof value === 'string' ? JSON.parse(value) : value; }
@@ -41,7 +41,7 @@ function mapUniqueConflict(error) {
 }
 
 /** Adaptador PostgreSQL com fencing token para impedir gravações de workers atrasados. */
-export class PostgresExecutionRepository extends ExecutionRepository {
+export class PostgresExecutionRepository extends ExecutionRuntimeRepository {
   #leaseOwners = new WeakMap();
 
   constructor({ pool }) {

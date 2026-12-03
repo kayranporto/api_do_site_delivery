@@ -5,8 +5,16 @@ const DEFAULT_STALE_AFTER_MS = 300_000;
 const DEFAULT_LEASE_MS = 180_000;
 
 export class RecoverStaleExecutions {
-  constructor({ executionRepository, eventRepository, clock, staleAfterMs = DEFAULT_STALE_AFTER_MS, leaseMs = DEFAULT_LEASE_MS }) {
+  constructor({
+    executionRepository,
+    executionRuntimeRepository = executionRepository,
+    eventRepository,
+    clock,
+    staleAfterMs = DEFAULT_STALE_AFTER_MS,
+    leaseMs = DEFAULT_LEASE_MS
+  }) {
     this.executionRepository = executionRepository;
+    this.executionRuntimeRepository = executionRuntimeRepository;
     this.eventRepository = eventRepository;
     this.clock = clock;
     this.staleAfterMs = staleAfterMs;
@@ -17,13 +25,13 @@ export class RecoverStaleExecutions {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new RangeError('limit deve ser um inteiro entre 1 e 100.');
     }
-    if (typeof this.executionRepository.claimStaleExecutions !== 'function') {
+    if (typeof this.executionRuntimeRepository.claimStaleExecutions !== 'function') {
       return { recovered: 0, skipped: 0, total: 0, results: [] };
     }
 
     const now = this.clock.now();
     const cutoff = new Date(now.getTime() - this.staleAfterMs);
-    const stale = await this.executionRepository.claimStaleExecutions(cutoff, now, limit, this.leaseMs);
+    const stale = await this.executionRuntimeRepository.claimStaleExecutions(cutoff, now, limit, this.leaseMs);
     const results = [];
 
     for (const execution of stale) {

@@ -11,7 +11,7 @@ import {
   BusinessRuleError
 } from '../../src/domain/index.js';
 
-const fixedDate = (value) => new Date(`2026-03-01T${value.includes('.') ? value : `${value}.000`}Z`);
+const fixedDate = (value) => new Date('2026-03-01T' + (value.includes('.') ? value : value + '.000') + 'Z');
 
 function integrationFixture(overrides = {}) {
   return new Integration({
@@ -63,6 +63,12 @@ test('RetryPolicy aplica backoff exponencial com limite', () => {
   assert.deepEqual([1, 2, 3, 4].map((attempt) => policy.delayForAttempt(attempt)), [1_000, 2_000, 3_000, 3_000]);
   assert.equal(policy.canRetryAfter(4), true);
   assert.equal(policy.canRetryAfter(5), false);
+});
+
+test('RetryPolicy rejeita tipos de configuração não suportados', () => {
+  for (const value of [null, 'invalid', 42, []]) {
+    assert.throws(() => new RetryPolicy(value), ValidationError);
+  }
 });
 
 test('Execution protege o input e conclui com sucesso', () => {
@@ -126,4 +132,11 @@ test('Execution reconstitui histórico persistido e rejeita inconsistência', ()
 
 test('Execution rejeita dados que não são JSON', () => {
   assert.throws(() => executionFixture({ input: { unsupported: 1n } }), ValidationError);
+});
+
+test('Execution rejeita datas nulas e vazias e mantém o padrão quando omitida', () => {
+  for (const createdAt of [null, '', 'not-a-date']) {
+    assert.throws(() => executionFixture({ createdAt }), ValidationError);
+  }
+  assert.ok(executionFixture({ createdAt: undefined }).createdAt instanceof Date);
 });

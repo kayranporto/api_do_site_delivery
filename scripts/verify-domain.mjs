@@ -1,10 +1,85 @@
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   Execution,
   ExecutionStatus,
   Integration,
   RetryPolicy
 } from '../src/domain/index.js';
+
+const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const domainRoot = resolve(projectRoot, 'src/domain');
+
+function listJavaScriptFiles(directory) {
+  return readdirSync(directory).flatMap((entry) => {
+    const absolutePath = resolve(directory, entry);
+    return statSync(absolutePath).isDirectory()
+      ? listJavaScriptFiles(absolutePath)
+      : absolutePath.endsWith('.js') ? [absolutePath] : [];
+  });
+}
+
+function resolveRelativeImport(importer, specifier) {
+  const target = resolve(dirname(importer), specifier);
+  const candidates = [target, target + '.js', resolve(target, 'index.js')];
+  return candidates.find((candidate) => existsSync(candidate)) ?? null;
+}
+
+function verifyDomainBoundaries() {
+  const files = listJavaScriptFiles(domainRoot);
+  const violations = [];
+
+  for (const file of files) {
+    const source = readFileSync(file, 'utf8');
+    const lines = source.split(/\r?\n/);
+
+    for (const [index, line] of lines.entries()) {
+      const imports = [];
+      const staticImport = line.match(/^\s*(?:import\s+.*?\s+from|export\s+.*?\s+from)\s+['"]([^'"]+)['"]/);
+      const sideEffectImport = line.match(/^\s*import\s+['"]([^'"]+)['"]/);
+      const dynamicImport = line.match(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/);
+      const commonJsImport = line.match(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/);
+
+      for (const match of [staticImport, sideEffectImport, dynamicImport, commonJsImport]) {
+        if (match) imports.push(match[1]);
+      }
+
+      if (/\bimport\s*\(/.test(line) || /\brequire\s*\(/.test(line)) {
+        violations.push(file + ':' + (index + 1) + ' usa carregamento dinâmico/CommonJS, proibido no Domain.');
+      }
+
+      for (const specifier of imports) {
+        if (!specifier.startsWith('.')) {
+          violations.push(file + ':' + (index + 1) + ' depende de módulo externo: ' + specifier);
+          continue;
+        }
+
+        const target = resolveRelativeImport(file, specifier);
+        if (!target) {
+          violations.push(file + ':' + (index + 1) + ' importa caminho inexistente: ' + specifier);
+          continue;
+        }
+        if (target !== domainRoot && !target.startsWith(domainRoot + sep)) {
+          violations.push(file + ':' + (index + 1) + ' ultrapassa a fronteira de src/domain: ' + specifier);
+        }
+      }
+    }
+
+    if (/\bprocess\.env\b|\bglobalThis\b|\bfetch\s*\(/.test(source)) {
+      violations.push(file + ' acessa ambiente global ou rede, proibido no Domain.');
+    }
+  }
+
+  if (violations.length) {
+    throw new Error('Falha nas fronteiras do Domain:\n' + violations.join('\n'));
+  }
+
+  console.log('Domain boundaries: OK (' + files.length + ' módulos verificados).');
+}
+
+verifyDomainBoundaries();
 
 const integration = new Integration({
   id: 'integration-smoke',

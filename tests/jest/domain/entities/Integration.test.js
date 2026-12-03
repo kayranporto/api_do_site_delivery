@@ -27,7 +27,8 @@ describe('Integration', () => {
   });
 
   test('permite desativar uma integração', () => {
-    const integration = makeIntegration({ status: 'active' });
+    const integration = makeIntegration();
+    integration.activate(new Date('2026-01-01T10:01:00.000Z'));
     integration.deactivate(new Date('2026-01-01T10:02:00.000Z'));
     expect(integration.status).toBe('inactive');
   });
@@ -49,5 +50,36 @@ describe('Integration', () => {
   test('não permite que updatedAt retroceda', () => {
     const integration = makeIntegration();
     expect(() => integration.rename('CRM v2', new Date('2025-12-31T23:59:59.000Z'))).toThrow(ValidationError);
+  });
+
+  test('não aceita estado ativo na criação comum', () => {
+    expect(() => makeIntegration({ status: 'active' })).toThrow(ValidationError);
+  });
+
+  test('reconstitui e preserva o estado persistido', () => {
+    const integration = Integration.reconstitute({
+      ...makeIntegration().toJSON(),
+      status: 'active'
+    });
+    expect(integration.isActive).toBe(true);
+    expect(() => integration.assertCanExecute()).not.toThrow();
+  });
+
+  test.each([null, '', 'not-a-date'])('rejeita createdAt inválido: %s', (createdAt) => {
+    expect(() => makeIntegration({ createdAt })).toThrow(ValidationError);
+  });
+
+  test('exige createdAt ao reconstituir um registro', () => {
+    expect(() => Integration.reconstitute({
+      ...makeIntegration().toJSON(),
+      createdAt: null
+    })).toThrow(ValidationError);
+  });
+
+  test('rejeita estado persistido desconhecido', () => {
+    expect(() => Integration.reconstitute({
+      ...makeIntegration().toJSON(),
+      status: 'enabled'
+    })).toThrow(ValidationError);
   });
 });

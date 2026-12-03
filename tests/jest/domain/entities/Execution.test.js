@@ -104,8 +104,8 @@ describe('Execution', () => {
   test('rejeita input que não seja JSON estruturado', () => {
     expect(() => makeExecution({ input: 'texto simples' })).toThrow(ValidationError);
     expect(() => makeExecution({ input: { value: 1n } })).toThrow(ValidationError);
+    expect(() => makeExecution({ input: Array(1) })).toThrow(ValidationError);
   });
-
 
   test('reconstitui uma execução a partir do histórico persistido', () => {
     const persisted = {
@@ -145,5 +145,41 @@ describe('Execution', () => {
   test('não permite concluir sem uma tentativa em andamento', () => {
     const execution = makeExecution();
     expect(() => execution.succeed()).toThrow(InvalidStateTransitionError);
+  });
+
+  test('reconstituição não antecipa retry em relação ao backoff persistido', () => {
+    const execution = makeExecution();
+    execution.startAttempt(new Date('2026-02-01T12:00:01.000Z'));
+    execution.fail({
+      failedAt: new Date('2026-02-01T12:00:02.000Z'),
+      errorCode: 'TEMPORARY_FAILURE',
+      retryable: true
+    });
+    const persisted = execution.toJSON();
+    persisted.nextAttemptAt = '2026-02-01T12:00:02.999Z';
+
+    expect(() => Execution.reconstitute(persisted)).toThrow(ValidationError);
+  });
+
+  test.each([null, '', 'not-a-date'])('rejeita createdAt inválido: %s', (invalidDate) => {
+    expect(() => makeExecution({ createdAt: invalidDate })).toThrow(ValidationError);
+  });
+
+  test('exige createdAt ao reconstituir um registro', () => {
+    expect(() => Execution.reconstitute({
+      id: 'execution-missing-date',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      status: ExecutionStatus.PENDING,
+      createdAt: null,
+      attempts: []
+    })).toThrow(ValidationError);
+  });
+
+  test('rejeita datas nulas ou vazias no histórico persistido', () => {
+    const persisted = makeExecution().toJSON();
+    persisted.status = ExecutionStatus.RUNNING;
+    persisted.attempts = [{ number: 1, status: 'running', startedAt: null, endedAt: null, errorCode: null }];
+    expect(() => Execution.reconstitute(persisted)).toThrow(ValidationError);
   });
 });

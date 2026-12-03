@@ -11,15 +11,16 @@ import { GetOperationalMetrics } from '../../src/application/use-cases/GetOperat
 import { GetExecutionEvents } from '../../src/application/use-cases/GetExecutionEvents.js';
 
 function makeIntegration() {
-  return new Integration({
+  const integration = new Integration({
     id: 'integration-observability',
     name: 'Observability test',
     providerKey: 'reconcile-provider',
     configurationReference: 'config:reconcile:default',
     secretReference: null,
-    status: 'active',
     createdAt: new Date('2026-07-01T10:00:00.000Z')
   });
+  integration.activate(new Date('2026-07-01T10:00:30.000Z'));
+  return integration;
 }
 
 function makeInterruptedExecution() {

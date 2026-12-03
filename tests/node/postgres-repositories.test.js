@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Integration } from '../../src/domain/entities/Integration.js';
 import { Execution } from '../../src/domain/entities/Execution.js';
+import { ExecutionRuntimeRepository } from '../../src/application/ports/ExecutionRuntimeRepository.js';
 import { InMemoryExecutionRepository } from '../../src/infrastructure/repositories/InMemoryExecutionRepository.js';
+import { InMemoryIntegrationRepository } from '../../src/infrastructure/repositories/InMemoryIntegrationRepository.js';
 import { PostgresExecutionRepository } from '../../src/infrastructure/repositories/PostgresExecutionRepository.js';
 import { PostgresIntegrationRepository } from '../../src/infrastructure/repositories/PostgresIntegrationRepository.js';
 
@@ -34,6 +36,34 @@ function executionRow(execution) {
     created_at: new Date(record.createdAt)
   };
 }
+
+test('repositório em memória reconstitui estado ativo de integração', async () => {
+  const repository = new InMemoryIntegrationRepository();
+  const integration = new Integration({
+    id: 'integration-memory-test',
+    name: 'Memory integration',
+    providerKey: 'test-provider',
+    configurationReference: 'config:test:default',
+    secretReference: 'env:TEST_PROVIDER_TOKEN',
+    createdAt: new Date('2026-05-01T10:00:00.000Z')
+  });
+  integration.activate(new Date('2026-05-01T10:01:00.000Z'));
+
+  await repository.save(integration);
+  const restored = await repository.findById(integration.id);
+  assert.equal(restored.isActive, true);
+  assert.equal(restored.updatedAt.toISOString(), '2026-05-01T10:01:00.000Z');
+});
+
+test('adaptadores de execução implementam a porta operacional da Application', () => {
+  const memory = new InMemoryExecutionRepository();
+  assert.ok(memory instanceof ExecutionRuntimeRepository);
+
+  const postgres = new PostgresExecutionRepository({
+    pool: { async query() { return { rows: [] }; } }
+  });
+  assert.ok(postgres instanceof ExecutionRuntimeRepository);
+});
 
 test('InMemoryExecutionRepository reserva uma chave idempotente apenas uma vez', async () => {
   const repository = new InMemoryExecutionRepository();
@@ -118,9 +148,9 @@ test('PostgresIntegrationRepository persiste e reconstitui o agregado', async ()
     providerKey: 'test-provider',
     configurationReference: 'config:test:default',
     secretReference: 'env:TEST_PROVIDER_TOKEN',
-    status: 'active',
     createdAt: new Date('2026-05-01T10:00:00.000Z')
   });
+  integration.activate(new Date('2026-05-01T10:01:00.000Z'));
   let captured;
   const pool = {
     async query(sql, values) {
@@ -136,7 +166,7 @@ test('PostgresIntegrationRepository persiste e reconstitui o agregado', async ()
           timeout_ms: 10_000,
           retry_policy: { maxAttempts: 3, initialDelayMs: 1_000, maxDelayMs: 30_000, backoffMultiplier: 2 },
           created_at: new Date('2026-05-01T10:00:00.000Z'),
-          updated_at: new Date('2026-05-01T10:00:00.000Z')
+          updated_at: new Date('2026-05-01T10:01:00.000Z')
         }]
       };
     }
@@ -146,9 +176,9 @@ test('PostgresIntegrationRepository persiste e reconstitui o agregado', async ()
   const saved = await repository.save(integration);
   assert.equal(saved.id, integration.id);
   assert.equal(saved.providerKey.value, 'test-provider');
+  assert.equal(saved.isActive, true);
   assert.match(captured.sql, /ON CONFLICT \(id\) DO UPDATE/);
 });
-
 
 test('PostgresExecutionRepository reivindica execuções stale com SKIP LOCKED e grava usando fencing token', async () => {
   const execution = makeExecution({ id: 'execution-stale-pg', idempotencyKey: null });

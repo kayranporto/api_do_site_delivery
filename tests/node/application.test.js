@@ -90,10 +90,10 @@ function setup({ active = true, retryPolicy = new RetryPolicy({ maxAttempts: 2, 
     providerKey: 'fake-provider',
     configurationReference: 'config:crm:default',
     secretReference: 'vault:crm:token',
-    status: active ? 'active' : 'inactive',
     retryPolicy,
     createdAt: new Date('2026-04-01T09:00:00.000Z')
   });
+  if (active) integration.activate(new Date('2026-04-01T09:01:00.000Z'));
   integrationRepository.items.set(integration.id, integration);
   return { integrationRepository, executionRepository, clock, idGenerator, integration };
 }

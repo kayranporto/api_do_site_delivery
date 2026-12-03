@@ -1,6 +1,7 @@
 export class GetOperationalMetrics {
-  constructor({ executionRepository, eventRepository, clock }) {
+  constructor({ executionRepository, executionRuntimeRepository = executionRepository, eventRepository, clock }) {
     this.executionRepository = executionRepository;
+    this.executionRuntimeRepository = executionRuntimeRepository;
     this.eventRepository = eventRepository;
     this.clock = clock;
   }
@@ -12,7 +13,7 @@ export class GetOperationalMetrics {
     const generatedAt = this.clock.now();
     const since = new Date(generatedAt.getTime() - windowHours * 60 * 60 * 1000);
     const [executionsByStatus, events] = await Promise.all([
-      this.executionRepository.countByStatus(),
+      this.executionRuntimeRepository.countByStatus(),
       this.eventRepository.countSince(since)
     ]);
     return { generatedAt, windowHours, executionsByStatus, events };
