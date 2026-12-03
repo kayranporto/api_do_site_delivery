@@ -11,7 +11,7 @@ import { GetOperationalMetrics } from '../../src/application/use-cases/GetOperat
 import { GetExecutionEvents } from '../../src/application/use-cases/GetExecutionEvents.js';
 
 function makeIntegration() {
-  return new Integration({
+  const integration = new Integration({
     id: 'integration-observability',
     name: 'Observability test',
     providerKey: 'reconcile-provider',
