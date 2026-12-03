@@ -19,7 +19,7 @@ import {
 } from '../../src/infrastructure/index.js';
 
 function makeIntegration(overrides = {}) {
-  return new Integration({
+  const integration = new Integration({
     id: 'integration-infra',
     name: 'Integration infra',
     providerKey: 'test-provider',
