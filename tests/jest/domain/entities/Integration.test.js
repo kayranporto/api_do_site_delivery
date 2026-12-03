@@ -56,6 +56,13 @@ describe('Integration', () => {
     expect(() => restored.assertCanExecute()).not.toThrow();
   });
 
+  test('rejeita reconstituição sem timestamps persistidos', () => {
+    const integration = makeIntegration();
+    const persisted = integration.toJSON();
+    delete persisted.updatedAt;
+    expect(() => Integration.reconstitute(persisted)).toThrow(ValidationError);
+  });
+
   test.each(['createdAt', 'updatedAt'])('rejeita %s nulo', (field) => {
     expect(() => makeIntegration({ [field]: null })).toThrow(ValidationError);
   });
