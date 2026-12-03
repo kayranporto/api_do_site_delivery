@@ -7,7 +7,7 @@ function jsonValue(value) {
 }
 
 function reconstitute(row) {
-  return new Integration({
+  return Integration.reconstitute({
     id: row.id,
     name: row.name,
     providerKey: row.provider_key,

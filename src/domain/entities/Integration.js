@@ -14,8 +14,12 @@ function asValueObject(value, Type, fieldName) {
     return new Type(value);
   } catch (error) {
     if (error instanceof ValidationError) throw error;
-    throw new ValidationError(`${fieldName} inválido.`, { cause: error });
+    throw new ValidationError(fieldName + ' inválido.', { cause: error });
   }
+}
+
+function isDateInput(value) {
+  return value instanceof Date || typeof value === 'string' || typeof value === 'number';
 }
 
 export class Integration {
@@ -36,12 +40,16 @@ export class Integration {
     providerKey,
     configurationReference,
     secretReference = null,
-    status = 'inactive',
     timeoutMs = 10_000,
     retryPolicy = new RetryPolicy(),
     createdAt = new Date(),
-    updatedAt = createdAt
+    updatedAt = createdAt,
+    ...unsupportedOptions
   }) {
+    if (Object.hasOwn(unsupportedOptions, 'status')) {
+      throw new ValidationError('Integrações novas começam inativas. Use Integration.reconstitute() para restaurar um estado persistido.');
+    }
+
     this.#id = requiredString(id, 'id', { min: 1, max: 80 });
     this.#name = requiredString(name, 'name', { min: 2, max: 120 });
     this.#providerKey = asValueObject(providerKey, ProviderKey, 'providerKey');
@@ -50,14 +58,11 @@ export class Integration {
       ? null
       : asValueObject(secretReference, SecretReference, 'secretReference');
 
-    if (!INTEGRATION_STATUSES.has(status)) {
-      throw new ValidationError('status deve ser "active" ou "inactive".');
-    }
     if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) {
       throw new ValidationError('timeoutMs deve ser um inteiro entre 100 e 120000.');
     }
 
-    this.#status = status;
+    this.#status = 'inactive';
     this.#timeoutMs = timeoutMs;
     this.#retryPolicy = retryPolicy instanceof RetryPolicy ? retryPolicy : new RetryPolicy(retryPolicy);
     this.#createdAt = this.#date(createdAt, 'createdAt');
@@ -67,10 +72,28 @@ export class Integration {
     }
   }
 
+  static reconstitute(record) {
+    if (!record || typeof record !== 'object' || Array.isArray(record)) {
+      throw new ValidationError('A integração persistida deve ser um objeto.');
+    }
+
+    const { status, ...properties } = record;
+    if (!INTEGRATION_STATUSES.has(status)) {
+      throw new ValidationError('status persistido deve ser "active" ou "inactive".');
+    }
+
+    const integration = new Integration(properties);
+    integration.#status = status;
+    return integration;
+  }
+
   #date(value, fieldName) {
+    if (value == null || (typeof value === 'string' && value.trim() === '') || !isDateInput(value)) {
+      throw new ValidationError(fieldName + ' deve ser uma data válida.');
+    }
     const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
     if (Number.isNaN(date.getTime())) {
-      throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+      throw new ValidationError(fieldName + ' deve ser uma data válida.');
     }
     return date;
   }

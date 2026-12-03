@@ -1,12 +1,9 @@
 import { IntegrationRepository } from '../../domain/ports/IntegrationRepository.js';
 import { Integration } from '../../domain/entities/Integration.js';
 
+/** Reconstitui o agregado sem ignorar o estado persistido. */
 function reconstitute(record) {
-  return new Integration({
-    ...record,
-    createdAt: new Date(record.createdAt),
-    updatedAt: new Date(record.updatedAt)
-  });
+  return Integration.reconstitute(structuredClone(record));
 }
 
 /** Adaptador volátil para testes e desenvolvimento local. Não usar como persistência de produção. */
@@ -21,19 +18,19 @@ export class InMemoryIntegrationRepository extends IntegrationRepository {
 
   async findById(integrationId) {
     const record = this.#records.get(integrationId);
-    return record ? reconstitute(structuredClone(record)) : null;
+    return record ? reconstitute(record) : null;
   }
 
   async findByProviderKey(providerKey) {
     const key = typeof providerKey === 'string' ? providerKey : providerKey.value;
     return [...this.#records.values()]
       .filter((record) => record.providerKey === key)
-      .map((record) => reconstitute(structuredClone(record)));
+      .map(reconstitute);
   }
 
   async listActive() {
     return [...this.#records.values()]
       .filter((record) => record.status === 'active')
-      .map((record) => reconstitute(structuredClone(record)));
+      .map(reconstitute);
   }
 }
