@@ -13,7 +13,7 @@ export class SecretReference {
     }
 
     const normalized = value.trim();
-    if (!/^(?:env|vault):[a-zA-Z0-9][a-zA-Z0-9._:/-]{1,126}$/.test(normalized)) {
+    if (!/^(?:env|vault):[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,126}$/.test(normalized)) {
       throw new ValidationError('SecretReference deve usar uma referência env: ou vault:, nunca uma credencial direta.');
     }
 

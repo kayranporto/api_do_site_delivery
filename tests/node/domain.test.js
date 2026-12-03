@@ -65,6 +65,12 @@ test('RetryPolicy aplica backoff exponencial com limite', () => {
   assert.equal(policy.canRetryAfter(5), false);
 });
 
+test('RetryPolicy rejeita tipos de configuração não suportados', () => {
+  for (const value of [null, 'invalid', 42, []]) {
+    assert.throws(() => new RetryPolicy(value), ValidationError);
+  }
+});
+
 test('Execution protege o input e conclui com sucesso', () => {
   const execution = executionFixture();
   const copy = execution.input;
