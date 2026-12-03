@@ -20,6 +20,9 @@ export const ExecutionStatus = Object.freeze({
 const FINAL_STATUSES = new Set([ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED, ExecutionStatus.CANCELLED, ExecutionStatus.INTERRUPTED]);
 
 function asDate(value, fieldName) {
+  if (value == null || value === '') {
+    throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+  }
   const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
   if (Number.isNaN(date.getTime())) throw new ValidationError(`${fieldName} deve ser uma data válida.`);
   return date;
