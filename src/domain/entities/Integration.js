@@ -73,6 +73,9 @@ export class Integration {
       throw new ValidationError('Dados de integração persistida inválidos.');
     }
     const { status, ...attributes } = data;
+    if (attributes.createdAt == null || attributes.updatedAt == null) {
+      throw new ValidationError('createdAt e updatedAt são obrigatórios na reconstituição.');
+    }
     if (!INTEGRATION_STATUSES.has(status)) {
       throw new ValidationError('status persistido deve ser "active" ou "inactive".');
     }
