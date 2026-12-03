@@ -44,6 +44,7 @@ export function createContainer({
 } = {}) {
   const integrationRepository = repositories.integration ?? new InMemoryIntegrationRepository();
   const executionRepository = repositories.execution ?? new InMemoryExecutionRepository();
+  const executionRuntimeRepository = repositories.executionRuntime ?? executionRepository;
   const eventRepository = repositories.events ?? new InMemoryOperationalEventRepository();
   const apiClientRepository = repositories.apiClients ?? new InMemoryApiClientRepository();
   const clock = new SystemClock();
@@ -70,6 +71,7 @@ export function createContainer({
   const dependencies = {
     integrationRepository,
     executionRepository,
+    executionRuntimeRepository,
     eventRepository,
     providerRegistry,
     clock,
@@ -88,7 +90,7 @@ export function createContainer({
     cancelExecution: new CancelExecution(dependencies),
     getExecution: new GetExecution({ executionRepository }),
     getExecutionEvents: new GetExecutionEvents({ executionRepository, eventRepository }),
-    getOperationalMetrics: new GetOperationalMetrics({ executionRepository, eventRepository, clock }),
+    getOperationalMetrics: new GetOperationalMetrics({ executionRepository, executionRuntimeRepository, eventRepository, clock }),
     reconcileInterruptedExecution: new ReconcileInterruptedExecution({
       executionRepository,
       integrationRepository,
@@ -98,6 +100,7 @@ export function createContainer({
     }),
     recoverStaleExecutions: new RecoverStaleExecutions({
       executionRepository,
+      executionRuntimeRepository,
       eventRepository,
       clock,
       staleAfterMs,
@@ -112,7 +115,7 @@ export function createContainer({
   };
 
   return {
-    repositories: { integrationRepository, executionRepository, eventRepository, apiClientRepository },
+    repositories: { integrationRepository, executionRepository, executionRuntimeRepository, eventRepository, apiClientRepository },
     adapters: { providerRegistry, configurationResolver, secretResolver, clock, idGenerator, apiKeyGenerator },
     useCases
   };
