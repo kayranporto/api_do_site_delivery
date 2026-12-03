@@ -11,7 +11,7 @@ import {
   BusinessRuleError
 } from '../../src/domain/index.js';
 
-const fixedDate = (value) => new Date(`2026-03-01T${value.includes('.') ? value : `${value}.000`}Z`);
+const fixedDate = (value) => new Date('2026-03-01T' + (value.includes('.') ? value : value + '.000') + 'Z');
 
 function integrationFixture(overrides = {}) {
   return new Integration({
@@ -126,4 +126,10 @@ test('Execution reconstitui histórico persistido e rejeita inconsistência', ()
 
 test('Execution rejeita dados que não são JSON', () => {
   assert.throws(() => executionFixture({ input: { unsupported: 1n } }), ValidationError);
+});
+
+test('Execution rejeita datas nulas e vazias', () => {
+  for (const createdAt of [null, undefined, '', 'not-a-date']) {
+    assert.throws(() => executionFixture({ createdAt }), ValidationError);
+  }
 });
