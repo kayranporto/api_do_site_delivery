@@ -27,7 +27,8 @@ describe('Integration', () => {
   });
 
   test('permite desativar uma integração', () => {
-    const integration = makeIntegration({ status: 'active' });
+    const integration = makeIntegration();
+    integration.activate(new Date('2026-01-01T10:01:00.000Z'));
     integration.deactivate(new Date('2026-01-01T10:02:00.000Z'));
     expect(integration.status).toBe('inactive');
   });
@@ -44,6 +45,19 @@ describe('Integration', () => {
     expect(serialized.secretReference).toBe('vault:crm:api-key');
     expect(serialized).not.toHaveProperty('apiKey');
     expect(serialized).not.toHaveProperty('secret');
+  });
+
+  test('não permite criar uma integração já ativa, mas restaura estado persistido', () => {
+    expect(() => makeIntegration({ status: 'active' })).toThrow(ValidationError);
+    const original = makeIntegration();
+    original.activate(new Date('2026-01-01T10:01:00.000Z'));
+    const restored = Integration.reconstitute(original.toJSON());
+    expect(restored.status).toBe('active');
+    expect(() => restored.assertCanExecute()).not.toThrow();
+  });
+
+  test.each(['createdAt', 'updatedAt'])('rejeita %s nulo', (field) => {
+    expect(() => makeIntegration({ [field]: null })).toThrow(ValidationError);
   });
 
   test('não permite que updatedAt retroceda', () => {
