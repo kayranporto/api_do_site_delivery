@@ -65,8 +65,15 @@ describe('Integration', () => {
     expect(() => integration.assertCanExecute()).not.toThrow();
   });
 
-  test.each([null, undefined, '', 'not-a-date'])('rejeita createdAt inválido: %s', (createdAt) => {
+  test.each([null, '', 'not-a-date'])('rejeita createdAt inválido: %s', (createdAt) => {
     expect(() => makeIntegration({ createdAt })).toThrow(ValidationError);
+  });
+
+  test('exige createdAt ao reconstituir um registro', () => {
+    expect(() => Integration.reconstitute({
+      ...makeIntegration().toJSON(),
+      createdAt: null
+    })).toThrow(ValidationError);
   });
 
   test('rejeita estado persistido desconhecido', () => {

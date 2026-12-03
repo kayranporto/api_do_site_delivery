@@ -76,6 +76,9 @@ export class Integration {
     if (!record || typeof record !== 'object' || Array.isArray(record)) {
       throw new ValidationError('A integração persistida deve ser um objeto.');
     }
+    if (!Object.hasOwn(record, 'createdAt') || record.createdAt == null) {
+      throw new ValidationError('createdAt é obrigatório para reconstituir uma integração.');
+    }
 
     const { status, ...properties } = record;
     if (!INTEGRATION_STATUSES.has(status)) {

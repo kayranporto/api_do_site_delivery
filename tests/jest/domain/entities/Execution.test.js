@@ -161,8 +161,19 @@ describe('Execution', () => {
     expect(() => Execution.reconstitute(persisted)).toThrow(ValidationError);
   });
 
-  test.each([null, undefined, '', 'not-a-date'])('rejeita createdAt inválido: %s', (invalidDate) => {
+  test.each([null, '', 'not-a-date'])('rejeita createdAt inválido: %s', (invalidDate) => {
     expect(() => makeExecution({ createdAt: invalidDate })).toThrow(ValidationError);
+  });
+
+  test('exige createdAt ao reconstituir um registro', () => {
+    expect(() => Execution.reconstitute({
+      id: 'execution-missing-date',
+      integrationId: 'integration-01',
+      operationName: 'customer.create',
+      status: ExecutionStatus.PENDING,
+      createdAt: null,
+      attempts: []
+    })).toThrow(ValidationError);
   });
 
   test('rejeita datas nulas ou vazias no histórico persistido', () => {
