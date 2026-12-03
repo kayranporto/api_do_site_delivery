@@ -201,9 +201,14 @@ export class Execution {
           return restoredAttempts.length === 0 && next === null && completed === null;
         case ExecutionStatus.RUNNING:
           return Boolean(last && last.status === 'running' && previousAttemptsFailed && next === null && completed === null);
-        case ExecutionStatus.RETRY_SCHEDULED:
+        case ExecutionStatus.RETRY_SCHEDULED: {
+          const retryNotBefore = last?.endedAt
+            ? new Date(last.endedAt.getTime() + execution.#retryPolicy.delayForAttempt(last.number))
+            : null;
           return Boolean(last && last.status === 'failed' && previousAttemptsFailed && next && completed === null
-            && next >= last.endedAt && execution.#retryPolicy.canRetryAfter(restoredAttempts.length));
+            && retryNotBefore && next >= retryNotBefore
+            && execution.#retryPolicy.canRetryAfter(restoredAttempts.length));
+        }
         case ExecutionStatus.SUCCEEDED:
           return Boolean(last && last.status === 'succeeded' && previousAttemptsFailed && completed
             && completed.getTime() === last.endedAt.getTime() && next === null);
