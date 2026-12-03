@@ -30,9 +30,9 @@ function makeContext() {
     name: 'Jest Provider',
     providerKey: 'jest-provider',
     configurationReference: 'config:jest:default',
-    status: 'active',
     createdAt: new Date('2026-04-01T00:00:00.000Z')
   });
+  integration.activate(new Date('2026-04-01T00:00:30.000Z'));
   const integrationRepository = new IntegrationRepositoryFake(integration);
   const executionRepository = new ExecutionRepositoryFake();
   let id = 0;
