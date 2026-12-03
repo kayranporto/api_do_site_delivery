@@ -17,9 +17,10 @@ function makeIntegration() {
     providerKey: 'reconcile-provider',
     configurationReference: 'config:reconcile:default',
     secretReference: null,
-    status: 'active',
     createdAt: new Date('2026-07-01T10:00:00.000Z')
   });
+  integration.activate(new Date('2026-07-01T10:00:30.000Z'));
+  return integration;
 }
 
 function makeInterruptedExecution() {
