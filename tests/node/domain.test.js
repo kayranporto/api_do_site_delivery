@@ -134,8 +134,9 @@ test('Execution rejeita dados que não são JSON', () => {
   assert.throws(() => executionFixture({ input: { unsupported: 1n } }), ValidationError);
 });
 
-test('Execution rejeita datas nulas e vazias', () => {
-  for (const createdAt of [null, undefined, '', 'not-a-date']) {
+test('Execution rejeita datas nulas e vazias e mantém o padrão quando omitida', () => {
+  for (const createdAt of [null, '', 'not-a-date']) {
     assert.throws(() => executionFixture({ createdAt }), ValidationError);
   }
+  assert.ok(executionFixture({ createdAt: undefined }).createdAt instanceof Date);
 });
