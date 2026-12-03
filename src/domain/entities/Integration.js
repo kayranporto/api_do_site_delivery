@@ -68,6 +68,9 @@ export class Integration {
   }
 
   #date(value, fieldName) {
+    if (value == null || value === '') {
+      throw new ValidationError(`${fieldName} deve ser uma data válida.`);
+    }
     const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
     if (Number.isNaN(date.getTime())) {
       throw new ValidationError(`${fieldName} deve ser uma data válida.`);
